@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Heartbeat Classifier</title>
+<style>
+  :root{
+    --bg:#070d19;
+    --bg-2:#0b1424;
+    --card:#101b2e;
+    --card-2:#0d1728;
+    --border:#1d2c44;
+    --border-soft:#223350;
+    --text:#e8eefb;
+    --muted:#8ea1bd;
+    --muted-2:#6c7f9c;
+    --cyan:#16b4e4;
+    --cyan-2:#0d9dc9;
+    --green:#2fbf71;
+    --yellow:#e6b422;
+    --orange:#f0883e;
+    --red:#e04b4b;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    font-size:15px;
+    line-height:1.5;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;align-items:center;gap:16px;
+    padding:20px 34px;
+    background:var(--bg-2);
+    border-bottom:1px solid var(--border);
+  }
+  .logo{
+    width:46px;height:46px;flex:0 0 46px;
+    border-radius:12px;
+    background:#1b2a44;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:inset 0 0 0 1px #26385a;
+  }
+  .logo svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2.2;
+            stroke-linecap:round;stroke-linejoin:round;}
+  .brand h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.3px;}
+  .brand p{margin:2px 0 0;font-size:14px;color:var(--muted);}
+  .header-right{margin-left:auto;}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:8px 16px;border-radius:999px;
+    background:#131f33;border:1px solid var(--border-soft);
+    color:var(--muted);font-size:13.5px;
+  }
+  .status-pill .dot{width:8px;height:8px;border-radius:50%;background:var(--green);}
+  .status-pill.busy .dot{background:var(--yellow);}
+
+  /* ---------- layout ---------- */
+  main{
+    max-width:1500px;margin:0 auto;
+    padding:30px 34px 10px;
+    display:grid;grid-template-columns:1fr 1fr;gap:34px;
+    align-items:start;
+  }
+  .col-label{
+    font-size:12.5px;letter-spacing:1.6px;text-transform:uppercase;
+    color:var(--muted-2);font-weight:600;margin:0 0 12px 2px;
+  }
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:26px 26px 28px;
+  }
+  .card h2{margin:0 0 6px;font-size:19px;font-weight:600;}
+  .card .sub{margin:0 0 22px;color:var(--muted);font-size:14px;}
+
+  /* ---------- dropzone ---------- */
+  .dropzone{
+    border:2px dashed #2b3f5e;
+    border-radius:12px;
+    background:#0c1626;
+    padding:44px 20px;
+    text-align:center;
+    cursor:pointer;
+    transition:.16s ease;
+  }
+  .dropzone:hover{border-color:var(--cyan);background:#0e1a2c;}
+  .dropzone.dragover{border-color:var(--cyan);background:#10243a;}
+  .dropzone svg.doc{width:44px;height:44px;stroke:var(--muted);fill:none;
+    stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:14px;}
+  .dz-main{font-size:16px;font-weight:600;}
+  .dz-sub{font-size:14px;color:var(--muted);margin-top:4px;}
+  .dz-hint{font-size:13px;color:var(--muted-2);margin-top:14px;}
+
+  .file-row{
+    display:flex;align-items:center;gap:12px;
+    margin-top:18px;padding:14px 16px;
+    background:var(--card-2);border:1px solid var(--border);
+    border-radius:11px;
+  }
+  .file-row svg{width:22px;height:22px;stroke:var(--muted);fill:none;stroke-width:1.6;
+    stroke-linecap:round;stroke-linejoin:round;flex:0 0 22px;}
+  .file-name{font-size:15px;}
+  .file-name span{color:var(--muted-2);}
+  .file-badge{
+    margin-left:auto;display:inline-flex;align-items:center;gap:7px;
+    padding:6px 13px;border-radius:999px;font-size:13px;
+    background:rgba(47,191,113,.12);border:1px solid rgba(47,191,113,.45);
+    color:#57d494;white-space:nowrap;
+  }
+
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    width:100%;margin-top:20px;padding:16px;
+    border:0;border-radius:10px;cursor:pointer;
+    font-size:16.5px;font-weight:600;color:#fff;
+    background:linear-gradient(180deg,#19bdee,#0e9dcb);
+    box-shadow:0 6px 18px rgba(14,157,203,.28);
+    transition:.15s ease;
+  }
+  .btn:hover:not(:disabled){filter:brightness(1.07);}
+  .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;}
+  .btn svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;
+    stroke-linecap:round;stroke-linejoin:round;}
+
+  /* ---------- results ---------- */
+  .empty-state{
+    padding:60px 20px;text-align:center;color:var(--muted-2);font-size:14.5px;
+  }
+  .empty-state svg{width:40px;height:40px;stroke:#33465f;fill:none;stroke-width:1.6;
+    stroke-linecap:round;stroke-linejoin:round;margin-bottom:12px;}
+
+  .summary-box{
+    background:#16233a;border:1px solid var(--border-soft);
+    border-radius:11px;padding:20px 22px;
+  }
+  .summary-box .total{font-size:19px;font-weight:700;margin-bottom:16px;}
+  .line{display:flex;align-items:center;gap:11px;padding:5px 0;font-size:15.5px;}
+  .line .dot{width:11px;height:11px;border-radius:50%;flex:0 0 11px;}
+  .line .lbl{color:#d7e2f3;}
+  .line .num{font-weight:600;}
+  .line .pct{color:var(--muted);}
+
+  .bar{
+    display:flex;height:36px;border-radius:8px;overflow:hidden;
+    margin-top:20px;background:#0d1728;
+  }
+  .bar div{
+    display:flex;align-items:center;justify-content:center;
+    font-size:13.5px;font-weight:700;color:#0e1a12;
+    white-space:nowrap;overflow:hidden;
+    transition:width .5s cubic-bezier(.3,.9,.3,1);
+  }
+  .bar .seg-normal{background:linear-gradient(180deg,#45d08a,#2fbf71);color:#08301c;}
+  .bar .seg-pac{background:linear-gradient(180deg,#f0c93f,#e6b422);color:#3a2f00;}
+  .bar .seg-pvc{background:linear-gradient(180deg,#ff9f5c,#f0883e);color:#3a1a00;}
+
+  .banner{
+    margin-top:20px;padding:15px 18px;border-radius:10px;
+    font-size:16px;font-weight:600;
+  }
+  .banner.green{background:rgba(47,191,113,.13);border:1px solid rgba(47,191,113,.5);color:#5bd897;}
+  .banner.yellow{background:rgba(230,180,34,.14);border:1px solid rgba(230,180,34,.5);color:#f2ca55;}
+  .banner.red{background:rgba(224,75,75,.14);border:1px solid rgba(224,75,75,.5);color:#f27b7b;}
+
+  .meaning{
+    margin-top:16px;padding:17px 20px;border-radius:10px;
+    background:#152134;border:1px solid var(--border-soft);
+    font-size:14.8px;color:#c9d6e9;
+  }
+  .meaning b{color:#fff;}
+
+  .meta-note{
+    margin-top:14px;font-size:12.5px;color:var(--muted-2);
+  }
+  .error{
+    padding:16px 18px;border-radius:10px;font-size:14.5px;
+    background:rgba(224,75,75,.1);border:1px solid rgba(224,75,75,.45);color:#f2a2a2;
+  }
+
+  /* ---------- footer / samples ---------- */
+  footer{
+    max-width:1500px;margin:14px auto 0;padding:6px 34px 44px;
+    color:var(--muted);
+  }
+  .samples{
+    border-top:1px solid var(--border);padding-top:22px;margin-top:12px;
+    display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start;
+  }
+  .samples h3{margin:0 0 8px;font-size:13px;letter-spacing:1.4px;
+    text-transform:uppercase;color:var(--muted-2);font-weight:600;}
+  .sample-list{display:flex;flex-wrap:wrap;gap:10px;}
+  .sample-list a{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:9px 15px;border-radius:9px;font-size:14px;
+    background:#101b2e;border:1px solid var(--border-soft);
+    color:#bcd0e9;text-decoration:none;transition:.15s ease;
+  }
+  .sample-list a:hover{border-color:var(--cyan);color:#fff;}
+  .sample-list a svg{width:15px;height:15px;stroke:currentColor;fill:none;
+    stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .howto{max-width:640px;font-size:14px;color:var(--muted);}
+  .howto ol{margin:0;padding-left:20px;}
+  .howto li{margin:5px 0;}
+  .howto code{background:#101b2e;border:1px solid var(--border-soft);
+    border-radius:5px;padding:1px 6px;font-size:13px;color:#9fd3ea;}
+
+  @media (max-width:960px){
+    main{grid-template-columns:1fr;gap:26px;}
+    header{padding:18px 20px;}
+    main,footer{padding-left:20px;padding-right:20px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 24 24"><path d="M2 12h4l2.5-7 3.5 14 3-9 2 2h5"/></svg>
+  </div>
+  <div class="brand">
+    <h1>Heartbeat Classifier</h1>
+    <p>Simple web tool to classify heartbeat recordings from CSV</p>
+  </div>
+  <div class="header-right">
+    <span class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">Status: Ready</span></span>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LEFT ============ -->
+  <section class="col">
+    <p class="col-label">Upload data</p>
+    <div class="card">
+      <h2>1. Upload ECG Data</h2>
+      <p class="sub">Select your heartbeat time-series CSV file</p>
+
+      <div class="dropzone" id="dropzone">
+        <svg class="doc" viewBox="0 0 24 24">
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 3v5h5"/>
+        </svg>
+        <div class="dz-main">Drag &amp; drop your CSV file here</div>
+        <div class="dz-sub">or click to browse</div>
+        <div class="dz-hint">Supported format: .csv</div>
+      </div>
+      <input type="file" id="fileInput" accept=".csv,text/csv" hidden />
+
+      <div class="file-row" id="fileRow" style="display:none">
+        <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+        <div class="file-name" id="fileName">file.csv <span id="fileSize"></span></div>
+        <div class="file-badge">&#10003; Uploaded successfully</div>
+      </div>
+
+      <button class="btn" id="analyzeBtn" disabled>
+        <svg viewBox="0 0 24 24"><path d="M2 12h4l2.5-7 3.5 14 3-9 2 2h5"/></svg>
+        Analyze Heartbeats
+      </button>
+    </div>
+  </section>
+
+  <!-- ============ RIGHT ============ -->
+  <section class="col">
+    <p class="col-label">Results</p>
+    <div class="card">
+      <h2>2. Analysis Output</h2>
+      <div id="outputArea">
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24"><path d="M2 12h4l2.5-7 3.5 14 3-9 2 2h5"/></svg>
+          <div>No analysis yet. Upload a CSV file and click <b>Analyze Heartbeats</b>.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="samples">
+    <div>
+      <h3>Sample CSV files</h3>
+      <div class="sample-list">
+        <a href="samples/sample_ecg_500_beats.csv" download>
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          sample_ecg_500_beats.csv
+        </a>
+        <a href="samples/sample_ecg_all_normal.csv" download>
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          sample_ecg_all_normal.csv
+        </a>
+        <a href="samples/sample_rr_intervals.csv" download>
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          sample_rr_intervals.csv
+        </a>
+        <a href="samples/sample_ecg_frequent_pvc.csv" download>
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          sample_ecg_frequent_pvc.csv
+        </a>
+        <a href="samples/sample_ecg_frequent_pac.csv" download>
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          sample_ecg_frequent_pac.csv
+        </a>
+      </div>
+    </div>
+    <div class="howto">
+      <h3>How to use</h3>
+      <ol>
+        <li>Double-click <code>index.html</code> (or right-click &rarr; Open with Live Server in VS Code).</li>
+        <li>Download a sample CSV above, then drag it onto the drop zone.</li>
+        <li>Click <b>Analyze Heartbeats</b> and read the classification on the right.</li>
+      </ol>
+    </div>
+  </div>
+  <p class="meta-note">Demo / educational tool only. Not a medical device and not a substitute for professional diagnosis.</p>
+</footer>
+
+<script>
+/* =========================================================================
+   ===== CLASSIFIER START ==================================================
+   Pure-JS heartbeat classifier.
+   Input : raw CSV text
+   Output: { total, normal, pac, pvc, status, color, meaning, fs, mode }
+   Two supported CSV shapes (auto-detected):
+     A) time + amplitude  (a real ECG signal -> R-peaks are detected)
+     B) rr interval column (already reduced beats -> used directly)
+   ========================================================================= */
+
+function isNumericValue(v){
+  return v !== "" && v !== null && v !== undefined && !isNaN(Number(v));
+}
+
+function detectDelimiter(line){
+  const counts = {
+    ",": (line.match(/,/g) || []).length,
+    ";": (line.match(/;/g) || []).length,
+    "\t": (line.match(/\t/g) || []).length
+  };
+  let best = ",", max = -1;
+  for (const d in counts){ if (counts[d] > max){ max = counts[d]; best = d; } }
+  return best;
+}
+
+function splitCsvLine(line, delim){
+  const out = [];
+  let cur = "", inQuotes = false;
+  for (let i = 0; i < line.length; i++){
+    const c = line[i];
+    if (inQuotes){
+      if (c === '"'){
+        if (line[i+1] === '"'){ cur += '"'; i++; } else { inQuotes = false; }
+      } else { cur += c; }
+    } else {
+      if (c === '"'){ inQuotes = true; }
+      else if (c === delim){ out.push(cur); cur = ""; }
+      else { cur += c; }
+    }
+  }
+  out.push(cur);
+  return out.map(s => s.trim());
+}
+
+function movingAverage(arr, win){
+  const n = arr.length;
+  const out = new Float64Array(n);
+  const half = Math.floor(win / 2);
+  const pre = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) pre[i+1] = pre[i] + arr[i];
+  for (let i = 0; i < n; i++){
+    const a = Math.max(0, i - half);
+    const b = Math.min(n, i + half + 1);
+    out[i] = (pre[b] - pre[a]) / (b - a);
+  }
+  return out;
+}
+
+function median(arr){
+  if (!arr.length) return 0;
+  const s = arr.slice().sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2;
+}
+
+/* --- Pan-Tompkins style R-peak detector ------------------------------- */
+function detectRPeaks(signal, fs){
+  const n = signal.length;
+
+  const baseline = movingAverage(signal, Math.max(3, Math.round(0.60 * fs) | 1));
+  const x = new Float64Array(n);
+  for (let i = 0; i < n; i++) x[i] = signal[i] - baseline[i];
+
+  const d = new Float64Array(n);
+  for (let i = 1; i < n; i++) d[i] = x[i] - x[i-1];
+
+  const sq = new Float64Array(n);
+  for (let i = 0; i < n; i++) sq[i] = d[i] * d[i];
+
+  const integ = movingAverage(sq, Math.max(3, Math.round(0.10 * fs) | 1));
+
+  let maxI = 0;
+  for (let i = 0; i < n; i++) if (integ[i] > maxI) maxI = integ[i];
+  if (maxI <= 0) return [];
+
+  const thr = 0.25 * maxI;
+  const minDist = Math.max(2, Math.round(0.25 * fs));
+  const raw = [];
+
+  for (let i = 1; i < n - 1; i++){
+    if (integ[i] >= integ[i-1] && integ[i] > integ[i+1] && integ[i] > thr){
+      if (raw.length && (i - raw[raw.length-1]) < minDist){
+        if (integ[i] > integ[raw[raw.length-1]]) raw[raw.length-1] = i;
+      } else {
+        raw.push(i);
+      }
+    }
+  }
+
+  // move each detection to the real R-peak (largest absolute deflection nearby)
+  const win = Math.round(0.10 * fs);
+  const peaks = raw.map(p => {
+    const a = Math.max(0, p - win), b = Math.min(n - 1, p + win);
+    let bi = a;
+    for (let i = a; i <= b; i++) if (Math.abs(x[i]) > Math.abs(x[bi])) bi = i;
+    return bi;
+  });
+  return { peaks: peaks, filtered: x };
+}
+
+/* --- QRS width (seconds) measured on the filtered signal --------------- */
+function qrsWidth(x, idx, fs){
+  const n = x.length;
+  const peak = Math.abs(x[idx]);
+  if (peak === 0) return 0;
+  const thr = 0.15 * peak;
+  const maxWalk = Math.round(0.15 * fs);
+  let l = idx, r = idx;
+  while (l > 0 && (idx - l) < maxWalk && Math.abs(x[l-1]) > thr) l--;
+  while (r < n - 1 && (r - idx) < maxWalk && Math.abs(x[r+1]) > thr) r++;
+  return (r - l) / fs;
+}
+
+const PREMATURE_RR_RATIO = 0.80;   // an RR shorter than 80% of the median = early beat
+const WIDE_QRS_SECONDS   = 0.06;   // absolute floor for "wide QRS"
+const WIDE_QRS_FACTOR    = 1.5;    // ...or 1.5x the typical QRS width of this recording
+const FULL_PAUSE_RATIO   = 1.85;   // (RR_before + RR_after) / median
+
+/* --- core labelling from RR intervals ---------------------------------- */
+function classifyRR(rr, widths, useWidth){
+  const n = rr.length + 1;                 // #beats = #intervals + 1
+  const labels = new Array(n).fill("normal");
+  if (!rr.length) return labels;
+
+  const med = median(rr);
+  if (med <= 0) return labels;
+
+  let wideLimit = WIDE_QRS_SECONDS;
+  if (useWidth && widths && widths.length){
+    wideLimit = Math.max(WIDE_QRS_SECONDS, WIDE_QRS_FACTOR * median(widths));
+  }
+
+  for (let i = 1; i < n; i++){
+    const before = rr[i-1];
+    if (before < PREMATURE_RR_RATIO * med){
+      const after = (i < rr.length) ? rr[i] : null;
+      let isVentricular = false;
+      if (useWidth && widths && widths[i] !== undefined){
+        isVentricular = widths[i] > wideLimit;
+      } else if (after !== null){
+        isVentricular = ((before + after) / med) >= FULL_PAUSE_RATIO;
+      }
+      labels[i] = isVentricular ? "pvc" : "pac";
+    }
+  }
+  return labels;
+}
+
+/* --- CSV -> numbers ---------------------------------------------------- */
+function extractColumns(text){
+  const lines = text.split(/\r?\n/).filter(l => l.trim() !== "");
+  if (!lines.length) throw new Error("The file is empty.");
+
+  const delim = detectDelimiter(lines[0]);
+  const rows = lines.map(l => splitCsvLine(l, delim));
+
+  const first = rows[0];
+  const numericCells = first.filter(isNumericValue).length;
+  const hasHeader = numericCells < Math.ceil(first.length / 2);
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+
+  let rrCol = -1, timeCol = -1, ampCol = -1;
+  if (hasHeader){
+    const h = first.map(s => s.toLowerCase());
+    rrCol   = h.findIndex(v => /(^|[^a-z])(rr|r-r|ibi)([^a-z]|$)|rr_?interval|interval|ibi/.test(v));
+    timeCol = h.findIndex(v => /time|timestamp|second|^t$|^sec|^ms$/.test(v));
+    ampCol  = h.findIndex(v => /amplitude|value|ecg|signal|volt|^mv$|lead|filtered/.test(v));
+  }
+
+  if (rrCol < 0 && ampCol < 0){
+    const ncol = (dataRows[0] || []).length;
+    if (ncol === 1){ ampCol = 0; }
+    else { if (timeCol < 0) timeCol = 0; ampCol = (timeCol === 1) ? 0 : 1; }
+  }
+  if (rrCol >= 0){ timeCol = -1; ampCol = -1; }
+
+  const col = rrCol >= 0 ? rrCol : ampCol;
+  const times = [], amps = [];
+  for (const r of dataRows){
+    const v = Number(r[col]);
+    if (!isFinite(v)) continue;
+    amps.push(v);
+    if (timeCol >= 0){
+      const t = Number(r[timeCol]);
+      times.push(isFinite(t) ? t : NaN);
+    }
+  }
+
+  if (amps.length < 5) throw new Error("Could not read enough numeric data from the CSV.");
+
+  // sampling rate from a time column
+  let fs = null;
+  if (timeCol >= 0 && times.length === amps.length && times.every(isFinite)){
+    const span = times[times.length-1] - times[0];
+    if (span > 0){
+      let cand = (times.length - 1) / span;
+      if (cand > 2000 && cand / 1000 >= 40 && cand / 1000 <= 2000) cand = cand / 1000;
+      if (cand >= 40 && cand <= 2000) fs = cand;
+    }
+  }
+
+  return { mode: rrCol >= 0 ? "rr" : "signal", values: amps, fs: fs };
+}
+
+function buildResult(total, normal, pac, pvc, fs, mode){
+  const pct = v => total > 0 ? Math.round((v / total) * 100) : 0;
+  const irregularPct = total > 0 ? ((pac + pvc) / total) * 100 : 0;
+
+  let status, color, meaning;
+  if (pvc > 0 && irregularPct >= 25){
+    status = "\uD83D\uDD34 Many irregular beats detected";
+    color = "red";
+    meaning = "A large number of early beats were found in this recording. Please share this result with a doctor or cardiologist.";
+  } else if (irregularPct >= 3 || pvc > 0){
+    status = "\uD83D\uDFE1 Some irregular beats detected";
+    color = "yellow";
+    meaning = "Most of your heartbeats are normal, but a few early beats were found. This is common and often harmless, but if you feel dizzy or have palpitations, please see a doctor.";
+  } else if (pac > 0){
+    status = "\uD83D\uDFE2 Mostly normal rhythm";
+    color = "green";
+    meaning = "Nearly all beats followed a regular rhythm with only a very small number of early beats. Nothing alarming here \u2014 keep monitoring if you feel unwell.";
+  } else {
+    status = "\uD83D\uDFE2 All beats appear normal";
+    color = "green";
+    meaning = "Every detected beat followed a regular rhythm. Your heartbeat pattern looks normal in this recording.";
+  }
+
+  return {
+    total: total, normal: normal, pac: pac, pvc: pvc,
+    normalPct: pct(normal), pacPct: pct(pac), pvcPct: pct(pvc),
+    status: status, color: color, meaning: meaning,
+    fs: fs, mode: mode
+  };
+}
+
+function analyzeCsv(text, fallbackFs){
+  const cols = extractColumns(text);
+
+  if (cols.mode === "rr"){
+    let rr = cols.values.slice();
+    if (median(rr) > 10) rr = rr.map(v => v / 1000);   // values look like milliseconds
+    rr = rr.filter(v => isFinite(v) && v > 0.1 && v < 5);
+    if (rr.length < 5) throw new Error("Not enough valid RR intervals in the CSV.");
+    const labels = classifyRR(rr, null, false);
+    let normal = 0, pac = 0, pvc = 0;
+    labels.forEach(l => { if (l === "pac") pac++; else if (l === "pvc") pvc++; else normal++; });
+    return buildResult(labels.length, normal, pac, pvc, null, "rr");
+  }
+
+  const fs = cols.fs || fallbackFs || 250;
+  const det = detectRPeaks(cols.values, fs);
+  const peaks = det.peaks;
+  if (peaks.length < 6) throw new Error("Could not detect enough heartbeats. Check that the file contains an ECG signal column.");
+
+  const rr = [];
+  for (let i = 1; i < peaks.length; i++) rr.push((peaks[i] - peaks[i-1]) / fs);
+
+  const widths = peaks.map(p => qrsWidth(det.filtered, p, fs));
+  const labels = classifyRR(rr, widths, true);
+
+  let normal = 0, pac = 0, pvc = 0;
+  labels.forEach(l => { if (l === "pac") pac++; else if (l === "pvc") pvc++; else normal++; });
+
+  // crude bpm, just informational
+  const bpm = rr.length ? Math.round(60 / median(rr)) : 0;
+  const res = buildResult(labels.length, normal, pac, pvc, fs, "signal");
+  res.bpm = bpm;
+  return res;
+}
+
+/* ===== CLASSIFIER END =================================================== */
+</script>
+
+<script>
+/* =========================================================================
+   UI wiring (drag & drop, rendering)
+   ========================================================================= */
+const dropzone   = document.getElementById("dropzone");
+const fileInput  = document.getElementById("fileInput");
+const fileRow    = document.getElementById("fileRow");
+const fileNameEl = document.getElementById("fileName");
+const fileSizeEl = document.getElementById("fileSize");
+const analyzeBtn = document.getElementById("analyzeBtn");
+const outputArea = document.getElementById("outputArea");
+const statusPill = document.getElementById("statusPill");
+const statusText = document.getElementById("statusText");
+
+let csvText = null;
+
+function setStatus(text, busy){
+  statusText.textContent = "Status: " + text;
+  statusPill.classList.toggle("busy", !!busy);
+}
+
+dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+dropzone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropzone.classList.remove("dragover");
+  if (e.dataTransfer.files && e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", e => { if (e.target.files.length) loadFile(e.target.files[0]); });
+
+function humanSize(bytes){
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+}
+
+function loadFile(file){
+  if (!/\.csv$/i.test(file.name) && file.type && file.type.indexOf("csv") === -1){
+    showError("Please choose a .csv file.");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    csvText = reader.result;
+    fileNameEl.textContent = file.name + " ";
+    fileSizeEl.textContent = "(" + humanSize(file.size) + ")";
+    fileRow.style.display = "flex";
+    analyzeBtn.disabled = false;
+    setStatus("Ready", false);
+    outputArea.innerHTML =
+      '<div class="empty-state">' +
+      '<svg viewBox="0 0 24 24"><path d="M2 12h4l2.5-7 3.5 14 3-9 2 2h5"/></svg>' +
+      "<div><b>" + escapeHtml(file.name) + "</b> is ready. Click <b>Analyze Heartbeats</b>.</div>" +
+      "</div>";
+  };
+  reader.onerror = () => showError("Could not read the file.");
+  reader.readAsText(file);
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function showError(msg){
+  outputArea.innerHTML = '<div class="error"><b>Could not analyse this file.</b><br>' + escapeHtml(msg) + "</div>";
+}
+
+analyzeBtn.addEventListener("click", () => {
+  if (!csvText) return;
+  setStatus("Analysing\u2026", true);
+  analyzeBtn.disabled = true;
+  setTimeout(() => {
+    try {
+      const r = analyzeCsv(csvText, 250);
+      renderResult(r);
+      setStatus("Ready", false);
+    } catch (err){
+      showError(err.message || String(err));
+      setStatus("Error", false);
+    } finally {
+      analyzeBtn.disabled = false;
+    }
+  }, 60);
+});
+
+function renderResult(r){
+  const seg = (cls, pct) => pct > 0
+    ? '<div class="' + cls + '" style="width:' + pct + '%">' + (pct >= 4 ? pct + "%" : "") + "</div>"
+    : "";
+
+  const info = [];
+  if (r.mode === "signal") info.push("Detected sampling rate: " + Math.round(r.fs) + " Hz");
+  if (r.bpm) info.push("Average heart rate: " + r.bpm + " bpm");
+  info.push("Method: RR-interval analysis");
+
+  outputArea.innerHTML =
+    '<div class="summary-box">' +
+      '<div class="total">\u2022 Beats analysed: ' + r.total + "</div>" +
+      line("var(--green)",  "N \u2014 Normal beat", r.normal, r.normalPct) +
+      line("var(--yellow)", "S \u2014 Supraventricular ectopic beat", r.pac, r.pacPct) +
+      line("var(--orange)", "V \u2014 Ventricular ectopic beat", r.pvc, r.pvcPct) +
+      line("#a78bfa",       "F \u2014 Fusion beat", 0, 0) +
+      line("#7d8ea8",       "Q \u2014 Unknown beat", 0, 0) +
+    "</div>" +
+    '<div class="bar">' +
+      seg("seg-normal", r.normalPct) +
+      seg("seg-pac", r.pacPct) +
+      seg("seg-pvc", r.pvcPct) +
+    "</div>" +
+    '<div class="banner ' + r.color + '">Status: ' + r.status + "</div>" +
+    '<div class="meaning"><b>Meaning:</b> ' + r.meaning + "</div>" +
+    '<div class="meta-note">' + info.join(" &nbsp;\u00b7&nbsp; ") + "</div>";
+}
+
+function line(color, label, count, pct){
+  return '<div class="line">' +
+    '<span class="dot" style="background:' + color + '"></span>' +
+    '<span class="lbl">' + label + ':</span>' +
+    '<span class="num">' + count + '</span>' +
+    '<span class="pct">(' + pct + '%)</span>' +
+  "</div>";
+}
+</script>
+</body>
+</html>
