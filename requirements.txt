@@ -1,0 +1,17 @@
+# Exact versions used for this project (Python 3.13, Windows).
+# Install with:  pip install -r requirements.txt
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+scikit-learn==1.10.0
+torch==2.15.0
+shap==0.54.1
+matplotlib==3.11.2
+wfdb==6.3.0
+
+# To open / re-run the notebook Heartbeat_XAI_SHAP.ipynb
+# (VS Code's Jupyter extension needs ipykernel; jupyterlab is optional)
+ipykernel==7.4.0
+nbformat==5.11.1
+nbclient==0.11.0
+jupyterlab
